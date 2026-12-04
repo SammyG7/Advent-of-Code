@@ -7,32 +7,7 @@ INPUT_FILE = "input.txt"
 WILDCARD = "?"
 DEFAULT_VAL = "x"
 
-def validate_substring(full_string: str, substring: str) -> bool:
-    substring_valid = True
-
-    # Walk through strings to see if they match
-    for i in range(len(full_string)):
-        sub_i = i % len(substring)
-        if full_string[i] != substring[sub_i]:
-            substring_valid = False
-            break
-
-    return substring_valid
-
-def find_minimum_sequence(pattern: str) -> int:
-    minimum_length = len(pattern)
-
-    # Check possible substrings
-    for substr_len in range(1, len(pattern)):
-        substr = pattern[:substr_len]
-
-        if validate_substring(pattern, substr):
-            minimum_length = substr_len
-            break
-        
-    return minimum_length
-
-def find_valid_substring(pattern: str) -> str:
+def overlay_substrings(pattern: str) -> int:
     valid_substring = ""
     for substr_len in range(1, len(pattern)):
         substrings = [pattern[i:i+substr_len] for i in range(0, len(pattern), substr_len)]
@@ -73,37 +48,7 @@ def find_valid_substring(pattern: str) -> str:
     if valid_substring == "":
         valid_substring = pattern
 
-    return valid_substring
-
-def fill_wildcards(pattern: str) -> str:
-    # Guard for the edge case where the whole strings is wild
-    if pattern.replace("?", "") == "":
-        return DEFAULT_VAL*len(pattern)
-    
-    # If there are any wildcards at the beginning or end, remove them and recurse
-    middle_pattern_start = re.search(r"^\?*", pattern).span()[1]
-    middle_pattern_end = re.search(r"\?*$", pattern).span()[0]
-    full_pattern_len = len(pattern)
-
-    if middle_pattern_start != 0 or middle_pattern_end != len(pattern):
-        pattern = fill_wildcards(pattern[middle_pattern_start:middle_pattern_end])
-
-    # Handle middle wildcards
-    if WILDCARD in pattern:
-        pattern = find_valid_substring(pattern)
-
-    # Handle prefix/suffix wildcards
-    i = -1
-    for _ in range(middle_pattern_start, 0, -1):
-        pattern = pattern[i] + pattern 
-        i -= 1
-
-    i = middle_pattern_start
-    for _ in range(len(pattern), full_pattern_len):
-        pattern = pattern + pattern[i]
-        i += 1
-
-    return pattern
+    return len(valid_substring)
 
 def main():
     print("Start")
@@ -120,10 +65,7 @@ def main():
     ### Part 1
     total_length = 0
     for pattern in data:
-        if WILDCARD in pattern:
-            pattern = fill_wildcards(pattern)
-
-        total_length += find_minimum_sequence(pattern)
+        total_length += overlay_substrings(pattern)
 
     print("Part 1 Answer:", total_length)
     
