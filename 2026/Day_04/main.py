@@ -5,7 +5,6 @@ INPUT_FILE = "input.txt"
 # INPUT_FILE = "test_input_2.txt"
 
 WILDCARD = "?"
-DEFAULT_VAL = "x"
 
 def overlay_substrings(pattern: str) -> int:
     valid_length = len(pattern)
