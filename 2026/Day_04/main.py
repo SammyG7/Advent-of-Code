@@ -1,5 +1,4 @@
 import os
-import re
 
 INPUT_FILE = "input.txt"
 # INPUT_FILE = "test_input.txt"
@@ -9,17 +8,17 @@ WILDCARD = "?"
 DEFAULT_VAL = "x"
 
 def overlay_substrings(pattern: str) -> int:
-    valid_substring = ""
+    valid_length = len(pattern)
+
+    # Loop through all possible lengths of substrings
     for substr_len in range(1, len(pattern)):
         substrings = [pattern[i:i+substr_len] for i in range(0, len(pattern), substr_len)]
 
         # Create trailing characters if string can't be divided neatly
         substrings[-1] += "?"*(len(substrings[0]) - len(substrings[-1]))
 
-        # Check if all substring values match
+        # Overlay all of the substrings with each other, checking for any mismatched values
         substrings_valid = True
-        valid_substring = ""
-
         for i in range(substr_len):
             comparison_val = WILDCARD
 
@@ -37,19 +36,12 @@ def overlay_substrings(pattern: str) -> int:
             
             if not substrings_valid:
                 break
-            elif comparison_val == WILDCARD:
-                valid_substring += DEFAULT_VAL
-            else:
-                valid_substring += comparison_val
 
         if substrings_valid:
+            valid_length = substr_len
             break
 
-    # If we couldn't find a valid substring, then the shortest must be the full string
-    if valid_substring == "":
-        valid_substring = pattern
-
-    return len(valid_substring)
+    return valid_length
 
 def main():
     print("Start")
