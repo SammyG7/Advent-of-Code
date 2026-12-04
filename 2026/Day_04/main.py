@@ -3,6 +3,7 @@ import re
 
 INPUT_FILE = "input.txt"
 # INPUT_FILE = "test_input.txt"
+# INPUT_FILE = "test_input_2.txt"
 
 WILDCARD = "?"
 DEFAULT_VAL = "x"
@@ -70,7 +71,10 @@ def main():
     print("Part 1 Answer:", total_length)
     
     ### Part 2
-    print("Part 2 Answer:", 0)
+    pattern = "".join(data)
+    total_length = overlay_substrings(pattern)
+
+    print("Part 2 Answer:", total_length)
     
     print("End")
 
