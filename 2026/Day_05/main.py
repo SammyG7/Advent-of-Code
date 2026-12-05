@@ -1,10 +1,10 @@
 import os
 import re
-import itertools
-
 
 INPUT_FILE = "input.txt"
 # INPUT_FILE = "test_input.txt"
+
+NO_MAX = -1
 
 def perform_instruction(display: int, instruction: str) -> int:
     # Check format for possible instructions
@@ -39,23 +39,33 @@ def perform_instruction(display: int, instruction: str) -> int:
     
     return display
 
-def perform_all_combinations(instructions: list[str], max_instructions: int) -> int:
-    # Started trying to find all combinations manually, but there's no way I'll be
-    # better than itertools
-    instructions_combos = []
-    for i in range(1, max_instructions+1):
-        instructions_combos.extend(list(itertools.product(instructions, repeat=i)))
+def perform_all_instructions(instructions: list[str], max_instructions: int = NO_MAX, max_size: int = NO_MAX) -> int:
+    # Track all possible values that can be reached with n instructions
+    possible_values = [0]
 
-    possible_numbers: list[int] = []
-    for instruction_combo in instructions_combos:
-        display = 0
-        for instruction in instruction_combo:
-            display = perform_instruction(display, instruction)
+    num_instructions = 0
+    while True:
+        num_instructions += 1
+        found_new = False
 
-        if display not in possible_numbers:
-            possible_numbers.append(display)
+        # Perform each intruction on every number that has been reached with (n-1) ibstructions
+        # Specific combinations of instructions don't matter, just which numbers could have been reached
+        new_possible_values = []
+        for instruction in instructions:
+            for value in possible_values:
+                new_val = perform_instruction(value, instruction)
 
-    return sum(possible_numbers)
+                if new_val not in possible_values and (max_size == NO_MAX or len(str(new_val)) <= max_size):
+                    new_possible_values.append(new_val)
+                    found_new = True
+        
+        # Set() to remove duplicates, easier to do here than checking as they're put in
+        possible_values.extend(set(new_possible_values))
+
+        if (max_instructions != NO_MAX and num_instructions >= max_instructions) or found_new == False:
+            break
+
+    return sum(possible_values)
 
 def main():
     print("Start")
@@ -72,11 +82,12 @@ def main():
     instructions = data.split(" ")
     
     ### Part 1
-    total = perform_all_combinations(instructions, 3)
+    total = perform_all_instructions(instructions, max_instructions=3)
     print("Part 1 Answer:", total)
     
     ### Part 2
-    print("Part 2 Answer:", 0)
+    total = perform_all_instructions(instructions, max_size=4)
+    print("Part 2 Answer:", total)
     
     print("End")
 
