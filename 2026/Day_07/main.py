@@ -49,12 +49,17 @@ def read_instructions(raw_instructions: list[str]) -> dict[str, NodeInfo]:
     for instruction in raw_instructions:
         name = re.search(r"^(\w+)", instruction).group()
 
+        # If node is new, create it 
+        if name not in parsed_instructions:
+            parsed_instructions[name] = NodeInfo([])
+
         # Parse instruction
         if re.search(r"is at", instruction):
             re_match = re.search(r"^\w+ is at (\d+),(\d+)", instruction)
             x = int(re_match.group(1))
             y = int(re_match.group(2))
 
+            parsed_instructions[name].location = Location(x=x, y=y)
             new_instruction = Instruction(instruction_type=InstructionType.AT)
         # X is +X,-Y from Y
         elif re.search(r"from", instruction):
@@ -74,12 +79,7 @@ def read_instructions(raw_instructions: list[str]) -> dict[str, NodeInfo]:
 
         # Common operations
         new_instruction.instruction_text = instruction
-
-        # Add new instruction to node
-        if name not in parsed_instructions:
-            parsed_instructions[name] = NodeInfo([new_instruction])
-        else:
-            parsed_instructions[name].instructions.append(instruction)
+        parsed_instructions[name].instructions.append(new_instruction)
 
     return parsed_instructions
 
@@ -89,14 +89,7 @@ def get_position(node: str, instructions: dict[str, NodeInfo]) -> Location:
         return instructions[node].location
 
     for instruction in instructions[node].instructions:
-        if instruction.instruction_type == InstructionType.AT:
-            # This type of instruction always gives us an answer, can perform operation and end loop
-            re_match = re.search(r"^\w+ is at (\d+),(\d+)", instruction.instruction_text)
-            x = int(re_match.group(1))
-            y = int(re_match.group(2))
-            instructions[node].location = Location(x=x, y=y)
-            break
-        elif instruction.instruction_type == InstructionType.FROM:
+        if instruction.instruction_type == InstructionType.FROM:
             rel_pos = get_position(instruction.rel_node, instructions)
             instructions[node].location = rel_pos + instruction.rel_pos
             break
@@ -128,7 +121,7 @@ def main():
     print(f"Part 1 Answer: {position.x},{position.y}")
     
     ### Part 2
-    # position = get_position("NQMQK", instructions)
+    position = get_position("X", instructions)
     print("Part 2 Answer:", 0)
     
     print("End")
