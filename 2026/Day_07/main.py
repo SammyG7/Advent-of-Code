@@ -51,6 +51,7 @@ class Instruction:
 class NodeInfo:
     instructions: list[Instruction]
     location: Location = None
+    conected_locations = set()
 
 def read_instructions(raw_instructions: list[str]) -> dict[str, NodeInfo]:
     parsed_instructions: dict[str, NodeInfo] = {}
@@ -135,7 +136,7 @@ def get_position(node: str, instructions: dict[str, NodeInfo], call_stack: list[
 
             if rel_pos:
                 instructions[node].location = rel_pos + instruction.rel_pos
-                # break
+                break
         elif instruction.instruction_type == InstructionType.BETWEEN:
             rel_pos_1 = None
             rel_pos_2 = None
@@ -148,7 +149,7 @@ def get_position(node: str, instructions: dict[str, NodeInfo], call_stack: list[
 
             if rel_pos_1 and rel_pos_2:
                 instructions[node].location = (rel_pos_1 + rel_pos_2)/2
-                # break
+                break
         elif instruction.instruction_type == InstructionType.REV_FROM:
             # If we are about to get stuck in a loop, move to the next instruction
             if instruction.rel_node in call_stack:
@@ -158,7 +159,7 @@ def get_position(node: str, instructions: dict[str, NodeInfo], call_stack: list[
 
             if rel_pos:
                 instructions[node].location = rel_pos - instruction.rel_pos # TODO Double check order here
-                # break 
+                break 
         elif instruction.instruction_type == InstructionType.REV_BETWEEN:
             # If we are about to get stuck in a loop, move to the next instruction
             if (instruction.rel_node in call_stack):
@@ -171,19 +172,23 @@ def get_position(node: str, instructions: dict[str, NodeInfo], call_stack: list[
 
             
             if rel_pos:
-                
                 # If neither are set, we have no way of determining how far we are from the specified node
                 # Since we are just finding the average anyways, we will return the same position
                 if instructions[instruction.rel_node_2].location == None:
                     instructions[node].location = rel_pos
                     instructions[instruction.rel_node_2].location = rel_pos
+
+                    # Link for updates
+                    # instructions[node].conected_locations.add(instruction.rel_node_2)
+                    # instructions[instruction.rel_node_2].conected_locations.add(node)
                 # If the other node does have a position, set this one to a value that will average out to rel_pos
                 elif instructions[instruction.rel_node_2].location != rel_pos:
                     instructions[node].location = rel_pos*2 - instructions[instruction.rel_node_2].location
                 # If the other location exists and matches, we can set directly
                 else:
                     instructions[node].location = rel_pos
-                # break
+
+                break
 
         else: 
             raise ValueError(f"Invalid Instruction Type {instruction.instruction_type}")
