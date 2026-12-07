@@ -7,6 +7,7 @@ from typing import Self
 
 INPUT_FILE = "input.txt"
 # INPUT_FILE = "test_input.txt"
+# INPUT_FILE = "test_input_2.txt"
 
 SIGN_MAP = {"+": 1, "-": -1}
 
@@ -24,6 +25,12 @@ class Location:
 
     def __add__(self, other: Self):
         return Location(x=self.x + other.x, y=self.y + other.y)
+
+    def __sub__(self, other: Self):
+        return Location(x=self.x - other.x, y=self.y - other.y)
+
+    def __mul__(self, other: int):
+        return Location(x=self.x*other, y=self.y*other)
 
     def __truediv__(self, other: int):
         return Location(x=self.x/other, y=self.y/other)
@@ -92,8 +99,8 @@ def read_instructions(raw_instructions: list[str]) -> dict[str, NodeInfo]:
             parsed_instructions[name].instructions.append(Instruction(instruction_type=InstructionType.BETWEEN, rel_node=rel_node_1, rel_node_2=rel_node_2, instruction_text=instruction))
 
             # Create Reverse Instructions
-            rev_instruction_1 = Instruction(instruction_type=InstructionType.REV_BETWEEN, rel_node=name, rel_node_2=rel_node_1, instruction_text=instruction)
-            rev_instruction_2 = Instruction(instruction_type=InstructionType.REV_BETWEEN, rel_node=name, rel_node_2=rel_node_2, instruction_text=instruction)
+            rev_instruction_1 = Instruction(instruction_type=InstructionType.REV_BETWEEN, rel_node=name, rel_node_2=rel_node_2, instruction_text=instruction)
+            rev_instruction_2 = Instruction(instruction_type=InstructionType.REV_BETWEEN, rel_node=name, rel_node_2=rel_node_1, instruction_text=instruction)
 
             if rel_node_1 not in parsed_instructions: 
                 parsed_instructions[rel_node_1] = NodeInfo([rev_instruction_1])
@@ -125,27 +132,65 @@ def get_position(node: str, instructions: dict[str, NodeInfo], call_stack: list[
                 continue
 
             rel_pos = get_position(instruction.rel_node, instructions, call_stack + [node])
-            instructions[node].location = rel_pos + instruction.rel_pos
-            break
+
+            if rel_pos:
+                instructions[node].location = rel_pos + instruction.rel_pos
+                # break
         elif instruction.instruction_type == InstructionType.BETWEEN:
+            rel_pos_1 = None
+            rel_pos_2 = None
+
+            # If we are about to get stuck in a loop, skip
+            if instruction.rel_node not in call_stack:
+                rel_pos_1 = get_position(instruction.rel_node, instructions, call_stack + [node])
+            if instruction.rel_node_2 not in call_stack:
+                rel_pos_2 = get_position(instruction.rel_node_2, instructions, call_stack + [node])
+
+            if rel_pos_1 and rel_pos_2:
+                instructions[node].location = (rel_pos_1 + rel_pos_2)/2
+                # break
+        elif instruction.instruction_type == InstructionType.REV_FROM:
             # If we are about to get stuck in a loop, move to the next instruction
-            if (instruction.rel_node in call_stack) or (instruction.rel_node_2 in call_stack):
+            if instruction.rel_node in call_stack:
                 continue
 
-            rel_pos_1 = get_position(instruction.rel_node, instructions, call_stack + [node])
-            rel_pos_2 = get_position(instruction.rel_node_2, instructions, call_stack + [node])
-            instructions[node].location = (rel_pos_1 + rel_pos_2)/2
-            break
-        elif instruction.instruction_type == InstructionType.REV_FROM:
-            pass 
+            rel_pos = get_position(instruction.rel_node, instructions, call_stack + [node])
+
+            if rel_pos:
+                instructions[node].location = rel_pos - instruction.rel_pos # TODO Double check order here
+                # break 
         elif instruction.instruction_type == InstructionType.REV_BETWEEN:
-            pass
+            # If we are about to get stuck in a loop, move to the next instruction
+            if (instruction.rel_node in call_stack):
+                continue
+
+            rel_pos = get_position(instruction.rel_node, instructions, call_stack + [node])
+
+            if not rel_pos and instruction.rel_node_2 not in call_stack :
+                rel_pos = get_position(instruction.rel_node_2, instructions, call_stack + [node])
+
+            
+            if rel_pos:
+                
+                # If neither are set, we have no way of determining how far we are from the specified node
+                # Since we are just finding the average anyways, we will return the same position
+                if instructions[instruction.rel_node_2].location == None:
+                    instructions[node].location = rel_pos
+                    instructions[instruction.rel_node_2].location = rel_pos
+                # If the other node does have a position, set this one to a value that will average out to rel_pos
+                elif instructions[instruction.rel_node_2].location != rel_pos:
+                    instructions[node].location = rel_pos*2 - instructions[instruction.rel_node_2].location
+                # If the other location exists and matches, we can set directly
+                else:
+                    instructions[node].location = rel_pos
+                # break
+
         else: 
             raise ValueError(f"Invalid Instruction Type {instruction.instruction_type}")
 
-    # Check if we failed to find the location
-    if not instructions[node].location:
-        raise RuntimeError("Oops")
+    # # Check if we failed to find the location
+    # if not instructions[node].location:
+    #     raise RuntimeError("Oops")
     
     return instructions[node].location
 
@@ -167,8 +212,8 @@ def main():
     print(f"Part 1 Answer: {int(position.x)},{int(position.y)}")
     
     ### Part 2
-    # position = get_position("X", instructions)
-    print("Part 2 Answer:", 0)
+    position = get_position("X", instructions)
+    print(f"Part 2 Answer: {int(position.x)},{int(position.y)}")
     
     print("End")
 
