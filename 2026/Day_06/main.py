@@ -2,8 +2,8 @@ import os
 
 from dataclasses import dataclass
 
-# INPUT_FILE = "input.txt"
-INPUT_FILE = "test_input.txt"
+INPUT_FILE = "input.txt"
+# INPUT_FILE = "test_input.txt"
 
 @dataclass
 class Node:
@@ -33,7 +33,7 @@ def collect_node_data(data: list[str]) -> dict[str, list[str]]:
             if connection not in all_nodes:
                 all_nodes[connection] = [node]
             else:
-                all_nodes[connection].extend(node)
+                all_nodes[connection].append(node)
 
     # Will be duplicates due to our lazy approach. Remove using sets
     for node in all_nodes:
@@ -71,6 +71,15 @@ def insert_node(node_map: list[list[Node]], node: Node) -> list[list[Node]]:
 
     return node_map
 
+def print_map(node_map: list[list[Node]]):
+    for row in node_map:
+        row_str = ""
+        for node in row:
+            row_str += f"{node.value}-"
+
+        print(row_str[:-1])
+        print("|")
+
 def construct_map(node_info: dict[str, list[str]]):
     # Almost certainly not necessary to construct a physical map, but
     # its easier to work with
@@ -100,14 +109,22 @@ def construct_map(node_info: dict[str, list[str]]):
             # We are moving right and down. If the node is in that direction, it is our anchor
             elif found_node.row >= cur_node.row and found_node.column >= cur_node.column:
                 anchor_node = found_node
-
-        # If we couldn't find an anchor, we must be at the start, and the positions
-        # are arbitrary
-        if anchor_node == None:
-            anchor_node = Node(value=cur_node.connections[0], row=cur_node.row, column=cur_node.column+1, connections=node_info[cur_node.connections[0]])
-            new_node = Node(value=cur_node.connections[1], row=cur_node.row+1, column=cur_node.column, connections=node_info[cur_node.connections[1]])
-            
-            node_map = insert_node(node_map, anchor_node)
+        
+        if new_node_val == None and anchor_node == None:
+            break
+        elif anchor_node == None:
+            if len(node_map[0]) == 1:
+                # If we couldn't find an anchor and the map is size 1, we must be at the start, and the positions
+                # are arbitrary
+                anchor_node = Node(value=cur_node.connections[0], row=cur_node.row, column=cur_node.column+1, connections=node_info[cur_node.connections[0]])
+                new_node = Node(value=cur_node.connections[1], row=cur_node.row+1, column=cur_node.column, connections=node_info[cur_node.connections[1]])
+                node_map = insert_node(node_map, anchor_node)
+            # Otherwise we must be at the end of a row, place the new node below and continue
+            else:
+                new_node = Node(value=new_node_val, row=cur_node.row+1, column=cur_node.column, connections=node_info[new_node_val])
+                node_map = insert_node(node_map, new_node)
+                cur_node = node_map[cur_node.row+1][0]
+                continue
         # If we couldn't find a new node, we are either done with the row or the map
         elif new_node_val == None:
             # If there is a value right or below, keep going. Otherwise end
@@ -158,8 +175,11 @@ def main():
     
     ### Part 1
     nodes = collect_node_data(data)
-    construct_map(nodes)
-    print("Part 1 Answer:", 0)
+    node_map = construct_map(nodes)
+    print_map(node_map)
+
+    middle_node = node_map[len(node_map)//2][len(node_map[0])//2]
+    print("Part 1 Answer:", middle_node.value)
     
     ### Part 2
     print("Part 2 Answer:", 0)
