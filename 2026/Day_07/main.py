@@ -2,7 +2,7 @@ import os
 import re
 
 from dataclasses import dataclass
-from enum import Enum
+from enum import IntEnum
 from typing import Self
 
 INPUT_FILE = "input.txt"
@@ -10,10 +10,12 @@ INPUT_FILE = "input.txt"
 
 SIGN_MAP = {"+": 1, "-": -1}
 
-class InstructionType(Enum):
+class InstructionType(IntEnum):
     AT = 1
     FROM = 2
-    BETWEEN =  3
+    BETWEEN = 3
+    REV_FROM = 4
+    REV_BETWEEN = 5
 
 @dataclass
 class Location: 
@@ -54,32 +56,60 @@ def read_instructions(raw_instructions: list[str]) -> dict[str, NodeInfo]:
             parsed_instructions[name] = NodeInfo([])
 
         # Parse instruction
+        ## X is at +X,-Y
         if re.search(r"is at", instruction):
             re_match = re.search(r"^\w+ is at (\d+),(\d+)", instruction)
             x = int(re_match.group(1))
             y = int(re_match.group(2))
 
+            # Create Instruction
             parsed_instructions[name].location = Location(x=x, y=y)
-            new_instruction = Instruction(instruction_type=InstructionType.AT)
-        # X is +X,-Y from Y
+            parsed_instructions[name].instructions.append(Instruction(instruction_type=InstructionType.AT, instruction_text=instruction))
+        ## X is +X,-Y from Y
         elif re.search(r"from", instruction):
             re_match = re.search(r"^\w+ is (.)(\d+),(.)(\d+) from (\w+)", instruction)
             delta_x = SIGN_MAP[re_match.group(1)]*int(re_match.group(2))
             delta_y = SIGN_MAP[re_match.group(3)]*int(re_match.group(4))
+            rel_node_name = re_match.group(5)
 
+            # Create Instruction
             rel_pos = Location(x=delta_x, y=delta_y)
-            new_instruction = Instruction(instruction_type=InstructionType.FROM, rel_node=re_match.group(5), rel_pos=rel_pos)
-        # X is between Y and Z
+            parsed_instructions[name].instructions.append(Instruction(instruction_type=InstructionType.FROM, rel_node=rel_node_name, rel_pos=rel_pos, instruction_text=instruction))
+
+            # Create Reverse Instruction 
+            rev_instruction = Instruction(instruction_type=InstructionType.REV_FROM, rel_node=name, rel_pos=rel_pos, instruction_text=instruction)
+            if rel_node_name not in parsed_instructions: 
+                parsed_instructions[rel_node_name] = NodeInfo([rev_instruction])
+            else:
+                parsed_instructions[rel_node_name].instructions.append(rev_instruction)
+        ## X is between Y and Z
         elif re.search(r"between", instruction):
             re_match = re.search(r"^\w+ is between (\w+) and (\w+)", instruction)
-    
-            new_instruction = Instruction(instruction_type=InstructionType.BETWEEN, rel_node=re_match.group(1), rel_node_2=re_match.group(2))
+            rel_node_1 = re_match.group(1)
+            rel_node_2 = re_match.group(2)
+
+            # Create Instruction
+            parsed_instructions[name].instructions.append(Instruction(instruction_type=InstructionType.BETWEEN, rel_node=rel_node_1, rel_node_2=rel_node_2, instruction_text=instruction))
+
+            # Create Reverse Instructions
+            rev_instruction_1 = Instruction(instruction_type=InstructionType.REV_BETWEEN, rel_node=name, rel_node_2=rel_node_1, instruction_text=instruction)
+            rev_instruction_2 = Instruction(instruction_type=InstructionType.REV_BETWEEN, rel_node=name, rel_node_2=rel_node_2, instruction_text=instruction)
+
+            if rel_node_1 not in parsed_instructions: 
+                parsed_instructions[rel_node_1] = NodeInfo([rev_instruction_1])
+            else:
+                parsed_instructions[rel_node_1].instructions.append(rev_instruction_1)
+
+            if rel_node_2 not in parsed_instructions: 
+                parsed_instructions[rel_node_2] = NodeInfo([rev_instruction_2])
+            else:
+                parsed_instructions[rel_node_2].instructions.append(rev_instruction_2)
         else: 
             raise ValueError(f"Invalid Instruction {instruction}")
 
-        # Common operations
-        new_instruction.instruction_text = instruction
-        parsed_instructions[name].instructions.append(new_instruction)
+    # Sort instructions by how easy they are to solve 
+    for name in parsed_instructions:
+        parsed_instructions[name].instructions = sorted(parsed_instructions[name].instructions, key=lambda x: int(x.instruction_type))
 
     return parsed_instructions
 
@@ -98,6 +128,10 @@ def get_position(node: str, instructions: dict[str, NodeInfo]) -> Location:
             rel_pos_2 = get_position(instruction.rel_node_2, instructions)
             instructions[node].location = (rel_pos_1 + rel_pos_2)/2
             break
+        elif instruction.instruction_type == InstructionType.REV_FROM:
+            pass 
+        elif instruction.instruction_type == InstructionType.REV_BETWEEN:
+            pass
         else: 
             raise ValueError(f"Invalid Instruction Type {instruction.instruction_type}")
 
@@ -118,10 +152,10 @@ def main():
     ### Part 1
     instructions = read_instructions(data)
     position = get_position("SHOVEL", instructions)
-    print(f"Part 1 Answer: {position.x},{position.y}")
+    print(f"Part 1 Answer: {int(position.x)},{int(position.y)}")
     
     ### Part 2
-    position = get_position("X", instructions)
+    # position = get_position("X", instructions)
     print("Part 2 Answer:", 0)
     
     print("End")
