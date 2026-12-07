@@ -113,19 +113,27 @@ def read_instructions(raw_instructions: list[str]) -> dict[str, NodeInfo]:
 
     return parsed_instructions
 
-def get_position(node: str, instructions: dict[str, NodeInfo]) -> Location:
+def get_position(node: str, instructions: dict[str, NodeInfo], call_stack: list[str] = []) -> Location:
     # If we already found the position of the node, return it
     if instructions[node].location:
         return instructions[node].location
 
     for instruction in instructions[node].instructions:
         if instruction.instruction_type == InstructionType.FROM:
-            rel_pos = get_position(instruction.rel_node, instructions)
+            # If we are about to get stuck in a loop, move to the next instruction
+            if instruction.rel_node in call_stack:
+                continue
+
+            rel_pos = get_position(instruction.rel_node, instructions, call_stack + [node])
             instructions[node].location = rel_pos + instruction.rel_pos
             break
         elif instruction.instruction_type == InstructionType.BETWEEN:
-            rel_pos_1 = get_position(instruction.rel_node, instructions)
-            rel_pos_2 = get_position(instruction.rel_node_2, instructions)
+            # If we are about to get stuck in a loop, move to the next instruction
+            if (instruction.rel_node in call_stack) or (instruction.rel_node_2 in call_stack):
+                continue
+
+            rel_pos_1 = get_position(instruction.rel_node, instructions, call_stack + [node])
+            rel_pos_2 = get_position(instruction.rel_node_2, instructions, call_stack + [node])
             instructions[node].location = (rel_pos_1 + rel_pos_2)/2
             break
         elif instruction.instruction_type == InstructionType.REV_FROM:
@@ -135,6 +143,10 @@ def get_position(node: str, instructions: dict[str, NodeInfo]) -> Location:
         else: 
             raise ValueError(f"Invalid Instruction Type {instruction.instruction_type}")
 
+    # Check if we failed to find the location
+    if not instructions[node].location:
+        raise RuntimeError("Oops")
+    
     return instructions[node].location
 
 def main():
