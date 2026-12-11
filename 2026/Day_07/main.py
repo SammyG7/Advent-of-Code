@@ -128,12 +128,18 @@ def get_position(node: str, instructions: dict[str, NodeInfo], call_stack: list[
     cur_dead_ends = dead_ends[:]
 
     # If we already found the position of the node, or are currently trying to find it, return
-    if instructions[node].location or (node in call_stack) or (node in dead_ends):
-        return instructions[node].location
+    # if instructions[node].location or (node in call_stack) or (node in dead_ends):
+    #     return instructions[node].location
+
+    if instructions[node].location or (node in dead_ends):
+            return instructions[node].location
 
     for instruction in instructions[node].instructions:
+        if instruction in call_stack:
+            continue
+
         if instruction.instruction_type == InstructionType.FROM:
-            rel_pos = get_position(instruction.rel_node, instructions, call_stack + [node])
+            rel_pos = get_position(instruction.rel_node, instructions, call_stack + [instruction])
 
             if rel_pos:
                 instructions[node].location = rel_pos + instruction.rel_pos
@@ -142,25 +148,28 @@ def get_position(node: str, instructions: dict[str, NodeInfo], call_stack: list[
             rel_pos_1 = None
             rel_pos_2 = None
 
-            rel_pos_1 = get_position(instruction.rel_node, instructions, call_stack + [node])
-            rel_pos_2 = get_position(instruction.rel_node_2, instructions, call_stack + [node])
+            rel_pos_1 = get_position(instruction.rel_node, instructions, call_stack + [instruction])
+            rel_pos_2 = get_position(instruction.rel_node_2, instructions, call_stack + [instruction])
 
             if rel_pos_1 and rel_pos_2:
                 instructions[node].location = (rel_pos_1 + rel_pos_2)/2
                 break
         elif instruction.instruction_type == InstructionType.REV_FROM:
-            rel_pos = get_position(instruction.rel_node, instructions, call_stack + [node])
+            rel_pos = get_position(instruction.rel_node, instructions, call_stack + [instruction])
 
             if rel_pos:
                 instructions[node].location = rel_pos - instruction.rel_pos
                 break 
         elif instruction.instruction_type == InstructionType.REV_BETWEEN:
-            rel_pos_main = get_position(instruction.rel_node, instructions, call_stack + [node])
-            rel_pos_other = get_position(instruction.rel_node_2, instructions, call_stack + [node])
+            rel_pos_main = get_position(instruction.rel_node, instructions, call_stack + [instruction])
+            rel_pos_other = get_position(instruction.rel_node_2, instructions, call_stack + [instruction])
 
             if rel_pos_main and rel_pos_other:
                 instructions[node].location = rel_pos_main*2 - rel_pos_other
                 break
+            elif rel_pos_main:
+                instructions[node].location = rel_pos_main
+                instructions[instruction.rel_node_2].location = rel_pos_main
 
         else: 
             raise ValueError(f"Invalid Instruction Type {instruction.instruction_type}")
