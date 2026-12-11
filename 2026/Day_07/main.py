@@ -11,11 +11,13 @@ INPUT_FILE = "input.txt"
 
 SIGN_MAP = {"+": 1, "-": -1}
 
+dead_ends = []
+
 class InstructionType(IntEnum):
     AT = 1
     FROM = 2
-    REV_FROM = 3
-    BETWEEN = 4
+    REV_FROM = 4
+    BETWEEN = 3
     REV_BETWEEN = 5
 
 @dataclass
@@ -122,20 +124,15 @@ def read_instructions(raw_instructions: list[str]) -> dict[str, NodeInfo]:
     return parsed_instructions
 
 def get_position(node: str, instructions: dict[str, NodeInfo], call_stack: list[str] = []) -> Location:
-    # If we already found the position of the node, return it
-    if instructions[node].location:
-        return instructions[node].location
+    global dead_ends
+    cur_dead_ends = dead_ends[:]
 
-    # If this node is already in the call stack and we haven't found the location yet, return
-    if node in call_stack:
-        return None
+    # If we already found the position of the node, or are currently trying to find it, return
+    if instructions[node].location or (node in call_stack) or (node in dead_ends):
+        return instructions[node].location
 
     for instruction in instructions[node].instructions:
         if instruction.instruction_type == InstructionType.FROM:
-            # If we are about to get stuck in a loop, move to the next instruction
-            # if instruction.rel_node in call_stack:
-            #     continue
-
             rel_pos = get_position(instruction.rel_node, instructions, call_stack + [node])
 
             if rel_pos:
@@ -145,71 +142,40 @@ def get_position(node: str, instructions: dict[str, NodeInfo], call_stack: list[
             rel_pos_1 = None
             rel_pos_2 = None
 
-            # If we are about to get stuck in a loop, skip
-            # if instruction.rel_node not in call_stack:
             rel_pos_1 = get_position(instruction.rel_node, instructions, call_stack + [node])
-            # if instruction.rel_node_2 not in call_stack:
             rel_pos_2 = get_position(instruction.rel_node_2, instructions, call_stack + [node])
 
             if rel_pos_1 and rel_pos_2:
                 instructions[node].location = (rel_pos_1 + rel_pos_2)/2
                 break
         elif instruction.instruction_type == InstructionType.REV_FROM:
-            # If we are about to get stuck in a loop, move to the next instruction
-            # if instruction.rel_node in call_stack:
-            #     continue
-
             rel_pos = get_position(instruction.rel_node, instructions, call_stack + [node])
 
             if rel_pos:
-                instructions[node].location = rel_pos - instruction.rel_pos # TODO Double check order here
+                instructions[node].location = rel_pos - instruction.rel_pos
                 break 
         elif instruction.instruction_type == InstructionType.REV_BETWEEN:
-            # If we are about to get stuck in a loop, move to the next instruction
-            # if (instruction.rel_node in call_stack):
-            #     continue
-
             rel_pos_main = get_position(instruction.rel_node, instructions, call_stack + [node])
-
-            # if not rel_pos and instruction.rel_node_2 not in call_stack :
             rel_pos_other = get_position(instruction.rel_node_2, instructions, call_stack + [node])
 
-            
             if rel_pos_main and rel_pos_other:
                 instructions[node].location = rel_pos_main*2 - rel_pos_other
-                # If neither are set, we have no way of determining how far we are from the specified node
-                # Since we are just finding the average anyways, we will return the same position
-
-                # Can't be relied on, skip
-                # if instructions[instruction.rel_node_2].location == None:
-                    # instructions[node].location = rel_pos
-                    # instructions[instruction.rel_node_2].location = rel_pos
-                    # continue
-
-                    # Link for updates
-                    # instructions[node].conected_locations.add(instruction.rel_node_2)
-                    # instructions[instruction.rel_node_2].conected_locations.add(node)
-                # If the other node does have a position, set this one to a value that will average out to rel_pos
-                # elif instructions[instruction.rel_node_2].location != rel_pos:
-                    # instructions[node].location = rel_pos*2 - instructions[instruction.rel_node_2].location
-                # If the other location exists and matches, we can set directly
-                # else:
-                    # instructions[node].location = rel_pos
-                    # instructions[node].location = rel_pos*2 - instructions[instruction.rel_node_2].location
-
                 break
 
         else: 
             raise ValueError(f"Invalid Instruction Type {instruction.instruction_type}")
 
-    # # Check if we failed to find the location
-    # if not instructions[node].location:
-    #     raise RuntimeError("Oops")
+    if instructions[node].location == None:
+        dead_ends = cur_dead_ends + [node]
+    else:
+        dead_ends = []
     
     return instructions[node].location
 
 def main():
     print("Start")
+
+    global dead_ends
     
     dir_path = os.path.dirname(os.path.realpath(__file__))
     file_path = os.path.join(dir_path, INPUT_FILE)
@@ -226,10 +192,12 @@ def main():
     print(f"Part 1 Answer: {position.x},{position.y}")
     
     ### Part 2
-    # position == None
-    # while position == None:
-    #     print("Iterate")
-    position = get_position("X", instructions)
+    position = None
+    while position == None:
+        print("Iterate")
+        position = get_position("X", instructions)
+        dead_ends = []
+
     print(f"Part 2 Answer: {position.x},{position.y}")
     
     print("End")
