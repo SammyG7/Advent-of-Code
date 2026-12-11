@@ -3,8 +3,8 @@ import re
 
 import pandas as pd
 
-# INPUT_FILE = "input.txt"
-INPUT_FILE = "test_input_1.txt"
+INPUT_FILE = "input.txt"
+# INPUT_FILE = "test_input_1.txt"
 # INPUT_FILE = "test_input_2.txt"
 # INPUT_FILE = "test_input_3.txt"
 
@@ -33,29 +33,39 @@ def faces_right(row: int, column: int) -> bool:
     if is_blocked(row, column):
         return False
 
+    # We will be using None as a "maybe" bool return. Is a bit insane but don't @ me
+    if motherboard[row][column] == DAMAGED_TRACE:
+        return None
+
     trace = motherboard[row][column]
     return trace == DR_TRACE or trace == UR_TRACE or trace == HORIZONTAL_TRACE
 
 def faces_left(row: int, column: int) -> bool:
-    # Bound check
     if is_blocked(row, column):
         return False
+
+    if motherboard[row][column] == DAMAGED_TRACE:
+        return None
 
     trace = motherboard[row][column]
     return trace == DL_TRACE or trace == UL_TRACE or trace == HORIZONTAL_TRACE
 
 def faces_up(row: int, column: int) -> bool:
-    # Bound check
     if is_blocked(row, column):
         return False
+
+    if motherboard[row][column] == DAMAGED_TRACE:
+        return None
 
     trace = motherboard[row][column]
     return trace == UR_TRACE or trace == UL_TRACE or trace == VERTICAL_TRACE
 
 def faces_down(row: int, column: int) -> bool:
-    # Bound check
     if is_blocked(row, column):
         return False
+
+    if motherboard[row][column] == DAMAGED_TRACE:
+        return None
 
     trace = motherboard[row][column]
     return trace == DR_TRACE or trace == DL_TRACE or trace == VERTICAL_TRACE
@@ -66,22 +76,22 @@ def fix_trace(row: int, column: int) -> bool:
     fixed_trace = True
     # Check for forced connections or blocks
     if (faces_right(row, column-1) and faces_left(row, column+1)) or\
-       (is_blocked(row-1, column) and is_blocked(row+1, column) and not is_blocked(row, column-1) and not is_blocked(row, column+1)):
+       (faces_down(row-1, column) == False and faces_up(row+1, column) == False): #and not is_blocked(row, column-1) and not is_blocked(row, column+1)):
             motherboard[row][column] = HORIZONTAL_TRACE
     elif (faces_down(row-1, column) and faces_up(row+1, column))or\
-         (is_blocked(row, column-1) and is_blocked(row, column+1) and not is_blocked(row-1, column) and not is_blocked(row+1, column)):
+         (faces_right(row, column-1) == False and faces_left(row, column+1) == False):# and not is_blocked(row-1, column) and not is_blocked(row+1, column)):
             motherboard[row][column] = VERTICAL_TRACE
     elif (faces_left(row, column+1) and faces_up(row+1, column))or\
-         (is_blocked(row, column-1) and is_blocked(row-1, column) and not is_blocked(row, column+1) and not is_blocked(row+1, column)):
+         (faces_right(row, column-1) == False and faces_down(row-1, column) == False):# and not is_blocked(row, column+1) and not is_blocked(row+1, column)):
             motherboard[row][column] = DR_TRACE
     elif (faces_right(row, column-1) and faces_up(row+1, column))or\
-         (is_blocked(row, column+1) and is_blocked(row-1, column) and not is_blocked(row, column-1) and not is_blocked(row+1, column)):
+         (faces_left(row, column+1) == False and faces_down(row-1, column) == False):# and not is_blocked(row, column-1) and not is_blocked(row+1, column)):
             motherboard[row][column] = DL_TRACE
     elif (faces_left(row, column+1) and faces_down(row-1, column))or\
-         (is_blocked(row, column-1) and is_blocked(row+1, column) and not is_blocked(row, column+1) and not is_blocked(row-1, column)):
+         (faces_right(row, column-1) == False and faces_up(row+1, column) == False):# and not is_blocked(row, column+1) and not is_blocked(row-1, column)):
         motherboard[row][column] = UR_TRACE
     elif (faces_right(row, column-1) and faces_down(row-1, column))or\
-         (is_blocked(row, column+1) and is_blocked(row+1, column) and not is_blocked(row, column-1) and not is_blocked(row-1, column)):
+         (faces_left(row, column+1) == False and faces_up(row+1, column) == False):# and not is_blocked(row, column-1) and not is_blocked(row-1, column)):
             motherboard[row][column] = UL_TRACE
     else:
          fixed_trace = False
