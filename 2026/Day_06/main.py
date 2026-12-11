@@ -15,6 +15,55 @@ class Node:
     # def __eq__(self, other):
     #     return self.value == other.value
 
+def orient_grid(node_map: list[list[Node]], node_info: dict[str, list[str]], 
+                ref_1: Node, ref_2: Node, ref_3: Node, target_node_val: str) -> Node:
+
+    i = 0
+    while True:
+        # Get current positions of the 3 reference nodes
+        node_1 = find_node(node_map, node_info, ref_1.value)
+        node_2 = find_node(node_map, node_info, ref_2.value)
+        node_3 = find_node(node_map, node_info, ref_3.value)
+
+        # Check if rotation is correct
+        if ((node_1.row < node_2.row) == (ref_1.row < ref_2.row)) and\
+        ((node_1.column < node_2.column) == (ref_1.column < ref_2.column)) and\
+        ((node_3.row < node_2.row) == (ref_3.row < ref_2.row)) and\
+        ((node_3.column < node_2.column) == (ref_3.column < ref_2.column)) and\
+        ((node_1.row < node_3.row) == (ref_1.row < ref_3.row)) and\
+        ((node_1.column < node_3.column) == (ref_1.column < ref_3.column)):
+            break
+
+        # This rotates a 2D array clockwise. I won't pretend to understand, will need to look into it more 
+        # https://stackoverflow.com/questions/8421337/rotating-a-two-dimensional-array-in-python
+        node_map = list(zip(*node_map[::-1]))
+
+        i += 1
+
+        # If we have have done a full cycle, we will try flipping the grid and trying again
+        if i > 3:
+            i = 0
+            for row in range(len(node_map)//2):
+                for column in range(len(node_map[row])):
+                    temp = node_map[row][column]
+                    node_map[row][column] = node_map[len(node_map)-row-1][column]
+                    node_map[len(node_map)-row-1][column] = temp
+
+    # We will cheat a bit here and assume nodes 1 and are on different rows and columns
+    real_run = abs(node_1.row - node_2.row)
+    ref_run = abs(ref_1.row - ref_2.row)
+    run_factor = ref_run/real_run 
+
+    real_rise = abs(node_1.column - node_2.column)
+    ref_rise = abs(ref_1.column - ref_2.column)
+    rise_factor = ref_rise/real_rise 
+
+    target_node = find_node(node_map, node_info, target_node_val)
+    run = node_1.row - target_node.row
+    rise = node_1.column - target_node.column
+
+    return Node(target_node_val, None, ref_1.row - run*run_factor, ref_1.column - rise*rise_factor)    
+
 def collect_node_data(data: list[str]) -> dict[str, list[str]]:
     all_nodes = {}
 
@@ -182,7 +231,9 @@ def main():
     print("Part 1 Answer:", middle_node.value)
     
     ### Part 2
-    print("Part 2 Answer:", 0)
+    # target_node = orient_grid(node_map, nodes, Node("1", None, 11, 20), Node("2", None, 10, 22), Node("3", None, 12, 20), "7")
+    target_node = orient_grid(node_map, nodes, Node("1", None, 47, 30), Node("2", None, 29, 59), Node("3", None, 56, 35), "2026")
+    print("Part 2 Answer:", f"{target_node.row},{target_node.column}")
     
     print("End")
 
