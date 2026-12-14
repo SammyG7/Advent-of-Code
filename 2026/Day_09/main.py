@@ -22,6 +22,16 @@ COST_LIST = {VERTICAL_TRACE:2, HORIZONTAL_TRACE:3, DR_TRACE:5, DL_TRACE:7, UR_TR
 # Will just use a global var to make our parameter lists shorter
 motherboard: list[list[str]] = []
 
+def calculate_cost() -> int:
+    cost = 0
+
+    for row_i, row in enumerate(motherboard):
+        for column_i, trace in enumerate(row):
+            if trace in COST_LIST:
+                cost += COST_LIST[trace]*(1 + row_i + 1000*column_i)
+
+    return cost
+
 def is_blocked(row: int, column: int) -> bool:
     # Bound check
     if row < 0 or column < 0 or row >= len(motherboard) or column >= len(motherboard[row]):
@@ -70,11 +80,11 @@ def faces_down(row: int, column: int) -> bool:
     trace = motherboard[row][column]
     return trace == DR_TRACE or trace == DL_TRACE or trace == VERTICAL_TRACE
 
-def fix_trace(row: int, column: int) -> bool:
+def fix_trace_basic(row: int, column: int) -> bool:
     global motherboard
 
     fixed_trace = True
-    # Check for forced connections or blocks
+    # Check for forced connections, blocks
     if (faces_right(row, column-1) and faces_left(row, column+1)) or\
        (faces_down(row-1, column) == False and faces_up(row+1, column) == False): #and not is_blocked(row, column-1) and not is_blocked(row, column+1)):
             motherboard[row][column] = HORIZONTAL_TRACE
@@ -89,7 +99,7 @@ def fix_trace(row: int, column: int) -> bool:
             motherboard[row][column] = DL_TRACE
     elif (faces_left(row, column+1) and faces_down(row-1, column))or\
          (faces_right(row, column-1) == False and faces_up(row+1, column) == False):# and not is_blocked(row, column+1) and not is_blocked(row-1, column)):
-        motherboard[row][column] = UR_TRACE
+            motherboard[row][column] = UR_TRACE
     elif (faces_right(row, column-1) and faces_down(row-1, column))or\
          (faces_left(row, column+1) == False and faces_up(row+1, column) == False):# and not is_blocked(row, column-1) and not is_blocked(row-1, column)):
             motherboard[row][column] = UL_TRACE
@@ -98,17 +108,19 @@ def fix_trace(row: int, column: int) -> bool:
 
     return fixed_trace
 
-def calculate_cost() -> int:
-    cost = 0
+def fix_trace_advanced(row: int, column: int) -> bool:
+    global motherboard
 
-    for row_i, row in enumerate(motherboard):
-        for column_i, trace in enumerate(row):
-            if trace in COST_LIST:
-                cost += COST_LIST[trace]*(1 + row_i + 1000*column_i)
+    fixed_trace = fix_trace_basic(row, column)
 
-    return cost
+    # Try to account for the single loop 
+    if not fixed_trace:
+        if is_blocked(row-1, column) and is_blocked(row+1, column):
+            motherboard[row][column] = HORIZONTAL_TRACE
 
-def fix_motherboard():
+    return fixed_trace
+
+def fix_motherboard_basic():
     global motherboard
 
     # Track if we fixed the board at all in the latest iteration
@@ -120,10 +132,27 @@ def fix_motherboard():
         for row_i, row in enumerate(motherboard):
             for column_i, trace in enumerate(row):
                 if trace == DAMAGED_TRACE:
-                    trace_fixed = fix_trace(row_i, column_i)
+                    trace_fixed = fix_trace_basic(row_i, column_i)
 
                     if trace_fixed:
                          board_changed = True
+
+def fix_motherboard_advanced():
+    global motherboard
+    
+    # Track if we fixed the board at all in the latest iteration
+    board_changed = True
+
+    while board_changed:
+        board_changed = False
+
+        for row_i, row in enumerate(motherboard):
+            for column_i, trace in enumerate(row):
+                if trace == DAMAGED_TRACE:
+                    trace_fixed = fix_trace_advanced(row_i, column_i)
+
+                    if trace_fixed:
+                        board_changed = True
 
 def main():
     print("Start")
@@ -138,7 +167,7 @@ def main():
         motherboard = [list(line.rstrip()) for line in file]
     
     ### Part 1
-    fix_motherboard()
+    fix_motherboard_basic()
     cost = calculate_cost()
 
     print("Part 1 Answer:", cost)
