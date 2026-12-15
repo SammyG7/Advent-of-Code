@@ -22,7 +22,7 @@ def main():
         data = file.read()
         
     ## Read Into List
-    data = ""
+    data = []
     with open(file_path, 'r') as file:
         data = [line.rstrip() for line in file]
     
