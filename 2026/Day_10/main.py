@@ -5,8 +5,8 @@ import itertools
 from dataclasses import dataclass
 from typing import Self
 
-INPUT_FILE = "input.txt"
-# INPUT_FILE = "test_input.txt"
+# INPUT_FILE = "input.txt"
+INPUT_FILE = "test_input.txt"
 
 # @dataclass
 # class Location:
@@ -87,12 +87,23 @@ def get_inputs(maze: list[str], open_char = ".", blocked_char = "#", start_char 
 def reconstruct_path(node: Node) -> int:
     distance = 0
     cur_node = node
+    path = []
 
     while cur_node.parent_node:
         distance += 1
+
+        if cur_node.parent_node.row < cur_node.row:
+            path = ["D"] + path 
+        elif cur_node.parent_node.row > cur_node.row:
+            path = ["U"] + path 
+        elif cur_node.parent_node.column < cur_node.column:
+            path = ["R"] + path 
+        else:
+            path = ["L"] + path 
+
         cur_node = cur_node.parent_node
 
-    return distance
+    return distance, path
 
 def A_star(start: Node, end: Node, heuristic: callable = manhatten_distance) -> int:
     # Initialize start and create lists
@@ -102,6 +113,7 @@ def A_star(start: Node, end: Node, heuristic: callable = manhatten_distance) -> 
     open_list = [start]
     closed_list = []
     distance = math.inf
+    path = None
 
     # Loop until we run out of nodes
     while open_list != []:
@@ -111,7 +123,7 @@ def A_star(start: Node, end: Node, heuristic: callable = manhatten_distance) -> 
 
         # Check if we are done
         if cur_node == end:
-            distance = reconstruct_path(cur_node)
+            distance, path = reconstruct_path(cur_node)
             break
         else:
             # Move from open list to closed
@@ -134,7 +146,7 @@ def A_star(start: Node, end: Node, heuristic: callable = manhatten_distance) -> 
             neighbour.g = tentative_g
             neighbour.h = heuristic(neighbour, end)
 
-    return distance
+    return distance, path
 
 def find_minimum(solutions: list[list[int]]) -> int:
     # permutations = list(itertools.permutations(range(len(solutions[0]))))
@@ -154,18 +166,27 @@ def find_minimum(solutions: list[list[int]]) -> int:
 
     return minimum
 
+def find_common_path(solutions: list[str]) -> str:
+    pass
+
 def solve_maze(maze: list[str]) -> int:
     inputs = get_inputs(maze)
 
-    solutions: list[list[int]] = []
+    distance_solutions: list[list[int]] = []
+    path_solutions: list[str] = []
     for start in inputs.start_nodes:
-        solutions.append([])
+        distance_solutions.append([])
 
         for end in inputs.end_nodes:
-            distance = A_star(start, end)
-            solutions[-1].append(distance)
+            distance, path = A_star(start, end)
+            distance_solutions[-1].append(distance)
 
-    return find_minimum(solutions)
+            if path:
+                path_solutions.append(path)
+
+    minimum = find_minimum(distance_solutions)
+    find_common_path(path_solutions)
+    return minimum
 
 def main():
     print("Start")
