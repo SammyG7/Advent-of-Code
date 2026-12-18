@@ -3,8 +3,8 @@ import copy
 
 from dataclasses import dataclass
 
-# INPUT_FILE = "input.txt"
-INPUT_FILE = "test_input_1.txt"
+INPUT_FILE = "input.txt"
+# INPUT_FILE = "test_input_1.txt"
 # INPUT_FILE = "test_input_2.txt"
 # INPUT_FILE = "test_input_3.txt"
 
@@ -221,56 +221,182 @@ def fix_motherboard_basic(motherboard: list[list[Trace]]) -> bool:
 # def copy_motherboard(motherboard: list[list[Trace]]) -> list[list[Trace]]:
 #     # Shallow copy so we can modify one without
 
-def check_for_invalid_traces(motherboard: list[list[Trace]], trace: Trace) -> bool:
+def check_single_connection(motherboard: list[list[Trace]]) -> bool:
+    # Check if the motherboard forms a single continuous path
+    # connected_nodes = [[False]*len(motherboard[0]) for _ in range(len(motherboard))]
+    connected_nodes: list[list[bool]] = []
+
+    # Mark blocked nodes as connected
+    for row_i, row in enumerate(motherboard):
+        connected_nodes.append([])
+        for column_i, trace in enumerate(row):
+            if trace.possible_values[0] == OBSTRUCTION:
+                connected_nodes[-1].append(True)
+            else:
+                connected_nodes[-1].append(False)
+            
+
+    nodes_to_check: list[tuple[int, int]] = [(0, 0)]
+    connected_nodes[0][0] = True
+
+    while len(nodes_to_check) > 0:
+        # Save the row and column, then remove the current node from the queue
+        row = nodes_to_check[0][0]
+        column = nodes_to_check[0][1]
+        nodes_to_check = nodes_to_check[1:]
+
+        node = motherboard[row][column]
+
+        # Check Neighbours
+        node_val = node.possible_values[0]
+        neighbours: list[Trace] = []
+        if node_val in UP_TRACES:
+            neighbours.append(motherboard[row-1][column])
+        if node_val in DOWN_TRACES:
+            neighbours.append(motherboard[row+1][column])
+        if node_val in LEFT_TRACES:
+            neighbours.append(motherboard[row][column-1])
+        if node_val in RIGHT_TRACES:
+            neighbours.append(motherboard[row][column+1])
+
+        # Add any unchecked neighbours to the queue
+        for neighbour in neighbours:
+            if connected_nodes[neighbour.row][neighbour.column] == False:
+                connected_nodes[neighbour.row][neighbour.column] = True
+                nodes_to_check.append((neighbour.row, neighbour.column))
+
+    # Check for any unconnected nodes
+    all_connected = True
+    for row in connected_nodes:
+        for connection_status in row:
+            if connection_status == False:
+                all_connected = False
+                break
+
+    return all_connected
+
+def motherboard_filled(motherboard: list[list[Trace]]) -> bool:
+    filled = True
+
+    for row in motherboard:
+        for trace in row:
+            if len(trace.possible_values) != 1:
+                filled = False
+                break 
+
+    return filled
+
+def motherboard_complete(motherboard: list[list[Trace]]) -> bool:
+    complete = motherboard_filled(motherboard) 
+
+    if complete:
+        complete = check_single_connection(motherboard)
+
+    return complete
+
+def try_all_traces(motherboard: list[list[Trace]], trace: Trace) -> bool:
     # If there is only one possible trace value, we are done
     if len(trace.possible_values) == 1:
-        return
+        return False
 
-    # Loop through each of the possible values, see if any break anything
+    # Loop through each of the possible values
     valid_values = []
+    board_complete = False
     for value in trace.possible_values:
         # Deep copy to avoid modifying both
         temp_motherboard = copy.deepcopy(motherboard)
 
-        # Override the matching trace and see if anything breaks
+        # Override the matching trace
         temp_motherboard[trace.row][trace.column].possible_values = [value]
+
+        # Try to fix
         board_valid = fix_motherboard_basic(temp_motherboard)
 
         if board_valid:
-            valid_values.append(value)
+            board_complete = fix_motherboard_advanced(temp_motherboard)
+
+        if board_complete:
+            motherboard = temp_motherboard
+            
+
+        # if board_valid:
+        #     valid_values.append(value)
 
     # Check if we narrowed down our possibilities
-    board_changed = False
-    if len(valid_values) < len(trace.possible_values):
-        board_changed = True
-        trace.possible_values = valid_values
+    # board_changed = False
+    # if len(valid_values) < len(trace.possible_values):
+    #     board_changed = True
+    #     trace.possible_values = valid_values
 
-    return board_changed
+    # return board_changed
+    return board_complete
 
-def fix_motherboard_advanced(motherboard: list[list[Trace]]):
+def fix_motherboard_advanced(motherboard: list[list[Trace]]) -> tuple[bool, list[list[Trace]]]:
+    if motherboard_complete(motherboard):
+        return (True, None)
+    if motherboard_filled(motherboard):
+        return (False, None)
+    
     # We would've done this in part 1, but run a basic fix operation first
-    fix_motherboard_basic(motherboard)
+    # fix_motherboard_basic(motherboard)
 
     board_changed = True
-    while board_changed:
-        # # Deep copy to avoid modifying both
-        # temp_motherboard = copy.deepcopy(motherboard)
+    # while board_changed:
+    # # Deep copy to avoid modifying both
+    # temp_motherboard = copy.deepcopy(motherboard)
 
-        # Fill out temp motherboard
-        for row in motherboard:
-            for trace in row:
-                board_changed = check_for_invalid_traces(motherboard, trace)
+    # Fill out temp motherboard
+    # Find trace to try
+    trial_trace = None
+    for row in motherboard:
+        for trace in row:
+            if len(trace.possible_values) > 1:
+                trial_trace = trace
+                break
 
-        # Try to fill out more of the motherboard
-        fix_motherboard_basic(motherboard)
-        # for row_i, row in enumerate(motherboard):
-        #     for column_i, trace in enumerate(row):
-        #         if trace == DAMAGED_TRACE:
-        #             possible_values = find_possible_traces(row_i, column_i)
-        #         else:
-        #             possible_values = [trace]
+        if trial_trace:
+            break
 
-        #         temp_motherboard[row_i][column_i] = Trace(possible_values=possible_values, row=row_i, column=column_i)
+    
+            # board_complete = try_all_traces(motherboard, trace)
+
+            # if board_complete:
+            #     return board_complete
+
+    board_complete = False
+    # Try different values
+    for value in trial_trace.possible_values:
+        # Deep copy to avoid modifying both
+        temp_motherboard = copy.deepcopy(motherboard)
+
+        # Override the matching trace
+        temp_motherboard[trace.row][trace.column].possible_values = [value]
+
+        # Try to fix
+        board_valid = fix_motherboard_basic(temp_motherboard)
+
+        if board_valid:
+            board_complete, new_motherboard = fix_motherboard_advanced(temp_motherboard)
+
+        if board_complete:
+            if new_motherboard:
+                motherboard = new_motherboard
+            else:
+                motherboard = temp_motherboard
+            break
+
+    return board_complete, motherboard
+
+    # Try to fill out more of the motherboard
+    # fix_motherboard_basic(motherboard)
+    # for row_i, row in enumerate(motherboard):
+    #     for column_i, trace in enumerate(row):
+    #         if trace == DAMAGED_TRACE:
+    #             possible_values = find_possible_traces(row_i, column_i)
+    #         else:
+    #             possible_values = [trace]
+
+    #         temp_motherboard[row_i][column_i] = Trace(possible_values=possible_values, row=row_i, column=column_i)
     
     # Track if we fixed the board at all in the latest iteration
     # board_changed = True
@@ -333,7 +459,7 @@ def main():
     print("Part 1 Answer:", cost)
     
     ### Part 2
-    fix_motherboard_advanced(motherboard)
+    motherboard = fix_motherboard_advanced(motherboard)[1]
     cost = calculate_cost(motherboard)
 
     print_motherboard(motherboard)
