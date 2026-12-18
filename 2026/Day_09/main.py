@@ -215,32 +215,6 @@ def motherboard_complete(motherboard: list[list[Trace]]) -> bool:
 
     return complete
 
-def try_all_traces(motherboard: list[list[Trace]], trace: Trace) -> bool:
-    # If there is only one possible trace value, we are done
-    if len(trace.possible_values) == 1:
-        return False
-
-    # Loop through each of the possible values
-    valid_values = []
-    board_complete = False
-    for value in trace.possible_values:
-        # Deep copy to avoid modifying both
-        temp_motherboard = copy.deepcopy(motherboard)
-
-        # Override the matching trace
-        temp_motherboard[trace.row][trace.column].possible_values = [value]
-
-        # Try to fix
-        board_valid = fix_motherboard_basic(temp_motherboard)
-
-        if board_valid:
-            board_complete = fix_motherboard_advanced(temp_motherboard)
-
-        if board_complete:
-            motherboard = temp_motherboard
-            
-    return board_complete
-
 def fix_motherboard_advanced(motherboard: list[list[Trace]]) -> tuple[bool, list[list[Trace]]]:
     if motherboard_complete(motherboard):
         return (True, motherboard)
