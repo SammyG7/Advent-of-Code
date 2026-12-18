@@ -1,4 +1,7 @@
 {
-    "editor.autoIndent": "advanced",
-    "editor.autoIndentOnPasteWithinString": false
+    "editor.autoIndent": "keep",
+    "editor.autoIndentOnPasteWithinString": false,
+    "python.analysis.autoIndent": true,
+    "python.analysis.formatOnTypeStyle": "black",
+    "editor.detectIndentation": false
 }

@@ -1,10 +1,10 @@
 import os
-import re
+import copy
 
-import pandas as pd
+from dataclasses import dataclass
 
-INPUT_FILE = "input.txt"
-# INPUT_FILE = "test_input_1.txt"
+# INPUT_FILE = "input.txt"
+INPUT_FILE = "test_input_1.txt"
 # INPUT_FILE = "test_input_2.txt"
 # INPUT_FILE = "test_input_3.txt"
 
@@ -17,112 +17,175 @@ DL_TRACE = "7"
 UR_TRACE = "L"
 UL_TRACE = "J"
 
+VALID_TRACES = [VERTICAL_TRACE, HORIZONTAL_TRACE, DR_TRACE, DL_TRACE, UR_TRACE, UL_TRACE]
+RIGHT_TRACES = [DR_TRACE, UR_TRACE, HORIZONTAL_TRACE]
+LEFT_TRACES = [DL_TRACE, UL_TRACE, HORIZONTAL_TRACE]
+UP_TRACES = [UR_TRACE, UL_TRACE, VERTICAL_TRACE]
+DOWN_TRACES = [DR_TRACE, DL_TRACE, VERTICAL_TRACE]
+
 COST_LIST = {VERTICAL_TRACE:2, HORIZONTAL_TRACE:3, DR_TRACE:5, DL_TRACE:7, UR_TRACE:11, UL_TRACE:13}
 
-# Will just use a global var to make our parameter lists shorter
-motherboard: list[list[str]] = []
+@dataclass
+class Trace:
+    possible_values: list[str]
+    row: int
+    column: int
 
-def calculate_cost() -> int:
+def calculate_cost(motherboard: list[list[Trace]]) -> int:
     cost = 0
 
     for row_i, row in enumerate(motherboard):
         for column_i, trace in enumerate(row):
-            if trace in COST_LIST:
-                cost += COST_LIST[trace]*(1 + row_i + 1000*column_i)
+            if len(trace.possible_values) == 1 and trace.possible_values[0] in COST_LIST:
+                cost += COST_LIST[trace.possible_values[0]]*(1 + row_i + 1000*column_i)
 
     return cost
 
-def is_blocked(row: int, column: int) -> bool:
+def is_blocked(motherboard: list[list[Trace]], row: int, column: int) -> bool:
     # Bound check
     if row < 0 or column < 0 or row >= len(motherboard) or column >= len(motherboard[row]):
         return True
 
-    return motherboard[row][column] == OBSTRUCTION
+    return motherboard[row][column].possible_values[0] == OBSTRUCTION
 
-def faces_right(row: int, column: int) -> bool:
-    if is_blocked(row, column):
+def trace_matches(motherboard: list[list[Trace]], row: int, column: int, value_list: list[str]):
+    # Will only be checking for non-blocked values. If blocked, then this is false
+    if is_blocked(motherboard, row, column):
         return False
 
-    # We will be using None as a "maybe" bool return. Is a bit insane but don't @ me
-    if motherboard[row][column] == DAMAGED_TRACE:
-        return None
-
+    all_matches = True
+    no_matches = True
     trace = motherboard[row][column]
-    return trace == DR_TRACE or trace == UR_TRACE or trace == HORIZONTAL_TRACE
+    for possible_value in trace.possible_values:
+        if possible_value not in value_list:
+            all_matches = False
+        else:
+            no_matches = False
 
-def faces_left(row: int, column: int) -> bool:
-    if is_blocked(row, column):
-        return False
-
-    if motherboard[row][column] == DAMAGED_TRACE:
-        return None
-
-    trace = motherboard[row][column]
-    return trace == DL_TRACE or trace == UL_TRACE or trace == HORIZONTAL_TRACE
-
-def faces_up(row: int, column: int) -> bool:
-    if is_blocked(row, column):
-        return False
-
-    if motherboard[row][column] == DAMAGED_TRACE:
-        return None
-
-    trace = motherboard[row][column]
-    return trace == UR_TRACE or trace == UL_TRACE or trace == VERTICAL_TRACE
-
-def faces_down(row: int, column: int) -> bool:
-    if is_blocked(row, column):
-        return False
-
-    if motherboard[row][column] == DAMAGED_TRACE:
-        return None
-
-    trace = motherboard[row][column]
-    return trace == DR_TRACE or trace == DL_TRACE or trace == VERTICAL_TRACE
-
-def fix_trace_basic(row: int, column: int) -> bool:
-    global motherboard
-
-    fixed_trace = True
-    # Check for forced connections, blocks
-    if (faces_right(row, column-1) and faces_left(row, column+1)) or\
-       (faces_down(row-1, column) == False and faces_up(row+1, column) == False): #and not is_blocked(row, column-1) and not is_blocked(row, column+1)):
-            motherboard[row][column] = HORIZONTAL_TRACE
-    elif (faces_down(row-1, column) and faces_up(row+1, column))or\
-         (faces_right(row, column-1) == False and faces_left(row, column+1) == False):# and not is_blocked(row-1, column) and not is_blocked(row+1, column)):
-            motherboard[row][column] = VERTICAL_TRACE
-    elif (faces_left(row, column+1) and faces_up(row+1, column))or\
-         (faces_right(row, column-1) == False and faces_down(row-1, column) == False):# and not is_blocked(row, column+1) and not is_blocked(row+1, column)):
-            motherboard[row][column] = DR_TRACE
-    elif (faces_right(row, column-1) and faces_up(row+1, column))or\
-         (faces_left(row, column+1) == False and faces_down(row-1, column) == False):# and not is_blocked(row, column-1) and not is_blocked(row+1, column)):
-            motherboard[row][column] = DL_TRACE
-    elif (faces_left(row, column+1) and faces_down(row-1, column))or\
-         (faces_right(row, column-1) == False and faces_up(row+1, column) == False):# and not is_blocked(row, column+1) and not is_blocked(row-1, column)):
-            motherboard[row][column] = UR_TRACE
-    elif (faces_right(row, column-1) and faces_down(row-1, column))or\
-         (faces_left(row, column+1) == False and faces_up(row+1, column) == False):# and not is_blocked(row, column-1) and not is_blocked(row-1, column)):
-            motherboard[row][column] = UL_TRACE
+    if all_matches:
+        return_val = True
+    elif no_matches:
+        return_val = False
     else:
-         fixed_trace = False
+        # We will be using None as a "maybe" bool return. Is a bit insane but don't @ me
+        return_val = None 
 
-    return fixed_trace
+    return return_val
 
-def fix_trace_advanced(row: int, column: int) -> bool:
-    global motherboard
+# def faces_right(motherboard: list[list[Trace]], row: int, column: int) -> bool:
+#     # # We will be using None as a "maybe" bool return. Is a bit insane but don't @ me
+#     # if len(motherboard[row][column].possible_values) > 1:
+#     #     return None
+#     # if is_blocked(row, column):
+#     #     return False
 
-    fixed_trace = fix_trace_basic(row, column)
+#     # trace = motherboard[row][column].possible_values[0]
+#     # return trace == DR_TRACE or trace == UR_TRACE or trace == HORIZONTAL_TRACE
+#     return trace_equals(motherboard, row, column, [DR_TRACE, UR_TRACE, HORIZONTAL_TRACE])
 
-    # Try to account for the single loop 
-    if not fixed_trace:
-        if is_blocked(row-1, column) and is_blocked(row+1, column):
-            motherboard[row][column] = HORIZONTAL_TRACE
+# def faces_left(motherboard: list[list[Trace]], row: int, column: int) -> bool:
+#     # # We will be using None as a "maybe" bool return. Is a bit insane but don't @ me
+#     # if len(motherboard[row][column].possible_values) > 1:
+#     #     return None
+#     # if is_blocked(row, column):
+#     #     return False
 
-    return fixed_trace
+#     # trace = motherboard[row][column].possible_values[0]
+#     # return trace == DL_TRACE or trace == UL_TRACE or trace == HORIZONTAL_TRACE
+#     return trace_equals(motherboard, row, column, [DL_TRACE, UL_TRACE, HORIZONTAL_TRACE])
 
-def fix_motherboard_basic():
-    global motherboard
+# def faces_up(motherboard: list[list[Trace]], row: int, column: int) -> bool:
+#     # # We will be using None as a "maybe" bool return. Is a bit insane but don't @ me
+#     # if len(motherboard[row][column].possible_values) > 1:
+#     #     return None
+#     # if is_blocked(row, column):
+#     #     return False
 
+#     # trace = motherboard[row][column].possible_values[0]
+#     # return trace == UR_TRACE or trace == UL_TRACE or trace == VERTICAL_TRACE
+#     return trace_equals(motherboard, row, column, [UR_TRACE, UL_TRACE, VERTICAL_TRACE])
+
+# def faces_down(motherboard: list[list[Trace]], row: int, column: int) -> bool:
+#     # We will be using None as a "maybe" bool return. Is a bit insane but don't @ me
+#     # if len(motherboard[row][column].possible_values) > 1:
+#     #     return None
+#     # if is_blocked(row, column):
+#     #     return False
+
+#     # trace = motherboard[row][column]
+#     # return trace == DR_TRACE or trace == DL_TRACE or trace == VERTICAL_TRACE
+#     return trace_equals(motherboard, row, column, [DR_TRACE, DL_TRACE, VERTICAL_TRACE])
+
+# def fix_trace_basic(motherboard: list[list[Trace]], trace: Trace) -> bool:
+#     fixed_trace = True
+#     row = trace.row
+#     column = trace.column
+
+#     # Check for forced connections, blocks
+#     if (faces_right(row, column-1) and faces_left(row, column+1)) or\
+#        (faces_down(row-1, column) == False and faces_up(row+1, column) == False): #and not is_blocked(row, column-1) and not is_blocked(row, column+1)):
+#             motherboard[row][column].possible_values = [HORIZONTAL_TRACE]
+#     elif (faces_down(row-1, column) and faces_up(row+1, column))or\
+#          (faces_right(row, column-1) == False and faces_left(row, column+1) == False):# and not is_blocked(row-1, column) and not is_blocked(row+1, column)):
+#             motherboard[row][column].possible_values = [VERTICAL_TRACE]
+#     elif (faces_left(row, column+1) and faces_up(row+1, column))or\
+#          (faces_right(row, column-1) == False and faces_down(row-1, column) == False):# and not is_blocked(row, column+1) and not is_blocked(row+1, column)):
+#             motherboard[row][column].possible_values = [DR_TRACE]
+#     elif (faces_right(row, column-1) and faces_up(row+1, column))or\
+#          (faces_left(row, column+1) == False and faces_down(row-1, column) == False):# and not is_blocked(row, column-1) and not is_blocked(row+1, column)):
+#             motherboard[row][column].possible_values = [DL_TRACE]
+#     elif (faces_left(row, column+1) and faces_down(row-1, column))or\
+#          (faces_right(row, column-1) == False and faces_up(row+1, column) == False):# and not is_blocked(row, column+1) and not is_blocked(row-1, column)):
+#             motherboard[row][column].possible_values = [UR_TRACE]
+#     elif (faces_right(row, column-1) and faces_down(row-1, column))or\
+#          (faces_left(row, column+1) == False and faces_up(row+1, column) == False):# and not is_blocked(row, column-1) and not is_blocked(row-1, column)):
+#             motherboard[row][column].possible_values = [UL_TRACE]
+#     else:
+#          fixed_trace = False
+
+#     return fixed_trace
+
+def remove_traces(current_traces: list[str], comparison_list: list[str], keep_only=False) -> list[str]:
+    fixed_list = []
+
+    for trace in current_traces:
+        if (trace not in comparison_list) and (not keep_only):
+            fixed_list.append(trace)
+        elif (trace in comparison_list) and keep_only:
+            fixed_list.append(trace)
+
+    return fixed_list
+
+def find_possible_traces(motherboard: list[list[Trace]], trace: Trace) -> Trace:
+    possible_traces = [VERTICAL_TRACE, HORIZONTAL_TRACE, DR_TRACE, DL_TRACE, UR_TRACE, UL_TRACE]
+    row = trace.row
+    column = trace.column
+
+    # Remove blocked traces
+    if trace_matches(motherboard, row+1, column, UP_TRACES) == False:
+        possible_traces = remove_traces(possible_traces, DOWN_TRACES)
+    elif trace_matches(motherboard, row+1, column, UP_TRACES) == True:
+        possible_traces = remove_traces(possible_traces, DOWN_TRACES, keep_only=True) 
+    
+    if trace_matches(motherboard, row-1, column, DOWN_TRACES) == False:
+        possible_traces = remove_traces(possible_traces, UP_TRACES)
+    elif trace_matches(motherboard, row-1, column, DOWN_TRACES) == True:
+        possible_traces = remove_traces(possible_traces, UP_TRACES, keep_only=True) 
+
+    if trace_matches(motherboard, row, column+1, LEFT_TRACES) == False:
+        possible_traces = remove_traces(possible_traces, RIGHT_TRACES)
+    elif trace_matches(motherboard, row, column+1, LEFT_TRACES) == True:
+        possible_traces = remove_traces(possible_traces, RIGHT_TRACES, keep_only=True) 
+
+    if trace_matches(motherboard, row, column-1, RIGHT_TRACES) == False:
+        possible_traces = remove_traces(possible_traces, LEFT_TRACES)
+    elif trace_matches(motherboard, row, column-1, RIGHT_TRACES) == True:
+        possible_traces = remove_traces(possible_traces, LEFT_TRACES, keep_only=True) 
+
+    # return Trace(possible_values=possible_traces, row=row, column=column)
+    return possible_traces
+
+def fix_motherboard_basic(motherboard: list[list[Trace]]):
     # Track if we fixed the board at all in the latest iteration
     board_changed = True
 
@@ -131,28 +194,95 @@ def fix_motherboard_basic():
 
         for row_i, row in enumerate(motherboard):
             for column_i, trace in enumerate(row):
-                if trace == DAMAGED_TRACE:
-                    trace_fixed = fix_trace_basic(row_i, column_i)
+                # Will assume that if trace is damaged, we'll only have one value here
+                # if trace.possible_values[0] == DAMAGED_TRACE:
+                # Check if trace hasn't been narrowed down to a single possibility
+                if len(trace.possible_values) != 1:
+                    # trace_fixed = fix_trace_basic(motherboard, trace)
+                    new_possible_traces = find_possible_traces(motherboard, trace)
 
-                    if trace_fixed:
-                         board_changed = True
+                    # Check if we narrowed down the possibilities any more
+                    if len(new_possible_traces) < len(trace.possible_values):
+                        board_changed = True
+                        trace.possible_values = new_possible_traces
 
-def fix_motherboard_advanced():
-    global motherboard
+                    # if trace_fixed:
+                    #      board_changed = True
+
+# def copy_motherboard(motherboard: list[list[Trace]]) -> list[list[Trace]]:
+#     # Shallow copy so we can modify one without
+
+def check_for_invalid_traces(motherboard: list[list[Trace]], trace: Trace):
+    # If there is only one possible trace value, we are done
+    if len(trace.possible_values) == 1:
+        return
+    
+    # Deep copy to avoid modifying both
+    temp_motherboard = copy.deepcopy(motherboard)
+
+    # Loop through each of the possible values, see if any break anything
+    for value in trace.possible_values:
+        pass
+
+def fix_motherboard_advanced(motherboard: list[list[Trace]]):
+    # We would've done this in part 1, but run a basic fix operation first
+    fix_motherboard_basic(motherboard)
+
+    while True:
+        # # Deep copy to avoid modifying both
+        # temp_motherboard = copy.deepcopy(motherboard)
+
+        # Fill out temp motherboard
+        for row in motherboard:
+            for trace in row:
+                check_for_invalid_traces(trace)
+        # for row_i, row in enumerate(motherboard):
+        #     for column_i, trace in enumerate(row):
+        #         if trace == DAMAGED_TRACE:
+        #             possible_values = find_possible_traces(row_i, column_i)
+        #         else:
+        #             possible_values = [trace]
+
+        #         temp_motherboard[row_i][column_i] = Trace(possible_values=possible_values, row=row_i, column=column_i)
     
     # Track if we fixed the board at all in the latest iteration
-    board_changed = True
+    # board_changed = True
 
-    while board_changed:
-        board_changed = False
+    # while board_changed:
+    #     board_changed = False
 
-        for row_i, row in enumerate(motherboard):
-            for column_i, trace in enumerate(row):
-                if trace == DAMAGED_TRACE:
-                    trace_fixed = fix_trace_advanced(row_i, column_i)
+    #     for row_i, row in enumerate(motherboard):
+    #         for column_i, trace in enumerate(row):
+    #             if trace == DAMAGED_TRACE:
+    #                 trace = find_possible_traces(row_i, column_i)
+    #             else:
+def create_motherboard(data: list[str]) -> list[list[Trace]]:
+    motherboard: list[list[Trace]] = []
 
-                    if trace_fixed:
-                        board_changed = True
+    for row_i, row in enumerate(data):
+        motherboard.append([])
+
+        for column_i, val in enumerate(row): 
+            if val == DAMAGED_TRACE:
+                possible_vals = VALID_TRACES
+            else:
+                possible_vals = [val]
+
+            motherboard[row_i].append(Trace(possible_values=possible_vals, row=row_i, column=column_i))  
+
+    return motherboard     
+
+def print_motherboard(motherboard: list[list[Trace]]):
+    for row in motherboard:
+        row_str = ""
+
+        for trace in row: 
+            if len(trace.possible_values) == 1:
+                row_str += trace.possible_values[0]
+            else:
+                row_str += DAMAGED_TRACE
+
+        print(row_str)
 
 def main():
     print("Start")
@@ -162,14 +292,16 @@ def main():
     
     ### Read Data
     ## Read Into List
-    global motherboard
+    data = []
     with open(file_path, 'r') as file:
-        motherboard = [list(line.rstrip()) for line in file]
+        data = [list(line.rstrip()) for line in file]
     
     ### Part 1
-    fix_motherboard_basic()
-    cost = calculate_cost()
+    motherboard = create_motherboard(data)
+    fix_motherboard_basic(motherboard)
+    cost = calculate_cost(motherboard)
 
+    print_motherboard(motherboard)
     print("Part 1 Answer:", cost)
     
     ### Part 2
