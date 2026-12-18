@@ -247,20 +247,21 @@ def check_single_connection(motherboard: list[list[Trace]]) -> bool:
 
         node = motherboard[row][column]
 
-        # Check Neighbours
-        node_val = node.possible_values[0]
-        neighbours: list[Trace] = []
-        if node_val in UP_TRACES:
-            neighbours.append(motherboard[row-1][column])
-        if node_val in DOWN_TRACES:
-            neighbours.append(motherboard[row+1][column])
-        if node_val in LEFT_TRACES:
-            neighbours.append(motherboard[row][column-1])
-        if node_val in RIGHT_TRACES:
-            neighbours.append(motherboard[row][column+1])
+        # Check Neighbours. If there are multiple possible configurations, include all
+        possible_neighbours: list[Trace] = []
+
+        for node_val in node.possible_values:
+            if node_val in UP_TRACES:
+                possible_neighbours.append(motherboard[row-1][column])
+            if node_val in DOWN_TRACES:
+                possible_neighbours.append(motherboard[row+1][column])
+            if node_val in LEFT_TRACES:
+                possible_neighbours.append(motherboard[row][column-1])
+            if node_val in RIGHT_TRACES:
+                possible_neighbours.append(motherboard[row][column+1])
 
         # Add any unchecked neighbours to the queue
-        for neighbour in neighbours:
+        for neighbour in possible_neighbours:
             if connected_nodes[neighbour.row][neighbour.column] == False:
                 connected_nodes[neighbour.row][neighbour.column] = True
                 nodes_to_check.append((neighbour.row, neighbour.column))
@@ -333,9 +334,11 @@ def try_all_traces(motherboard: list[list[Trace]], trace: Trace) -> bool:
 
 def fix_motherboard_advanced(motherboard: list[list[Trace]]) -> tuple[bool, list[list[Trace]]]:
     if motherboard_complete(motherboard):
-        return (True, None)
+        return (True, motherboard)
     if motherboard_filled(motherboard):
-        return (False, None)
+        return (False, motherboard)
+    if check_single_connection(motherboard) == False:
+        return (False, motherboard)
     
     # We would've done this in part 1, but run a basic fix operation first
     # fix_motherboard_basic(motherboard)
