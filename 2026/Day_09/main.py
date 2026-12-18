@@ -185,11 +185,15 @@ def find_possible_traces(motherboard: list[list[Trace]], trace: Trace) -> Trace:
     # return Trace(possible_values=possible_traces, row=row, column=column)
     return possible_traces
 
-def fix_motherboard_basic(motherboard: list[list[Trace]]):
+def fix_motherboard_basic(motherboard: list[list[Trace]]) -> bool:
+    # Track if the board is possible to solve
+    board_valid = True
+
     # Track if we fixed the board at all in the latest iteration
     board_changed = True
 
-    while board_changed:
+    # Loop until we run out of fixes, or we can prove the board is unfixable
+    while board_changed and board_valid:
         board_changed = False
 
         for row_i, row in enumerate(motherboard):
@@ -201,41 +205,64 @@ def fix_motherboard_basic(motherboard: list[list[Trace]]):
                     # trace_fixed = fix_trace_basic(motherboard, trace)
                     new_possible_traces = find_possible_traces(motherboard, trace)
 
+                    # Check if there are no possible traces
+                    if len(new_possible_traces) == 0:
+                        board_valid = False
+                        break
                     # Check if we narrowed down the possibilities any more
-                    if len(new_possible_traces) < len(trace.possible_values):
+                    elif len(new_possible_traces) < len(trace.possible_values):
                         board_changed = True
                         trace.possible_values = new_possible_traces
 
                     # if trace_fixed:
                     #      board_changed = True
+    return board_valid
 
 # def copy_motherboard(motherboard: list[list[Trace]]) -> list[list[Trace]]:
 #     # Shallow copy so we can modify one without
 
-def check_for_invalid_traces(motherboard: list[list[Trace]], trace: Trace):
+def check_for_invalid_traces(motherboard: list[list[Trace]], trace: Trace) -> bool:
     # If there is only one possible trace value, we are done
     if len(trace.possible_values) == 1:
         return
-    
-    # Deep copy to avoid modifying both
-    temp_motherboard = copy.deepcopy(motherboard)
 
     # Loop through each of the possible values, see if any break anything
+    valid_values = []
     for value in trace.possible_values:
-        pass
+        # Deep copy to avoid modifying both
+        temp_motherboard = copy.deepcopy(motherboard)
+
+        # Override the matching trace and see if anything breaks
+        temp_motherboard[trace.row][trace.column].possible_values = [value]
+        board_valid = fix_motherboard_basic(temp_motherboard)
+
+        if board_valid:
+            valid_values.append(value)
+
+    # Check if we narrowed down our possibilities
+    board_changed = False
+    if len(valid_values) < len(trace.possible_values):
+        board_changed = True
+        trace.possible_values = valid_values
+
+    return board_changed
 
 def fix_motherboard_advanced(motherboard: list[list[Trace]]):
     # We would've done this in part 1, but run a basic fix operation first
     fix_motherboard_basic(motherboard)
 
-    while True:
+    board_changed = True
+    while board_changed:
         # # Deep copy to avoid modifying both
         # temp_motherboard = copy.deepcopy(motherboard)
 
         # Fill out temp motherboard
         for row in motherboard:
             for trace in row:
-                check_for_invalid_traces(trace)
+                board_changed = check_for_invalid_traces(motherboard, trace)
+
+        # Try to fill out more of the motherboard
+        fix_motherboard_basic(motherboard)
         # for row_i, row in enumerate(motherboard):
         #     for column_i, trace in enumerate(row):
         #         if trace == DAMAGED_TRACE:
@@ -298,6 +325,7 @@ def main():
     
     ### Part 1
     motherboard = create_motherboard(data)
+
     fix_motherboard_basic(motherboard)
     cost = calculate_cost(motherboard)
 
@@ -305,7 +333,11 @@ def main():
     print("Part 1 Answer:", cost)
     
     ### Part 2
-    print("Part 2 Answer:", 0)
+    fix_motherboard_advanced(motherboard)
+    cost = calculate_cost(motherboard)
+
+    print_motherboard(motherboard)
+    print("Part 2 Answer:", cost)
     
     print("End")
 
